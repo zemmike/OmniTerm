@@ -81,9 +81,13 @@ describe('clipboard stays with full-screen programs', () => {
     expect(selection.slice(0, 500)).toContain('!appOwnsClipboard(term)');
   });
 
-  it('leaves Ctrl+C / Ctrl+V alone inside a full-screen program', () => {
-    const keys = pane.slice(pane.indexOf('attachCustomKeyEventHandler'));
-    expect(keys.slice(0, 1400)).toContain('!appOwnsClipboard(term) &&');
+  it('leaves Ctrl+C alone inside a full-screen program', () => {
+    expect(pane).toContain("if (key === 'c' && !event.shiftKey && !ownsClipboard");
+  });
+
+  it('delivers the clipboard to the program instead of opening the review dialog', () => {
+    expect(pane).toContain('if (ownsClipboard) void pasteIntoApp();');
+    expect(pane).toContain('term.paste(text);');
   });
 
   it('does not run the app-level copy/paste chords over the program', () => {

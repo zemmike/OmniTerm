@@ -216,6 +216,23 @@ export default function TerminalPane({
     if (text) decidePaste(text, term);
   }, [decidePaste]);
 
+  /**
+   * Paste straight into the running program, no review gate.
+   *
+   * A full-screen app (herdr, tmux, vim) cannot read the system clipboard on its own —
+   * it expects the terminal to deliver the text, exactly like a desktop terminal does.
+   * Holding that paste for review would draw the dialog over the app and the paste
+   * would never arrive, which is why Ctrl+V in herdr flickered and did nothing.
+   */
+  const pasteIntoApp = useCallback(async () => {
+    const term = termRef.current;
+    if (!term) return;
+    const text = await readClipboardText();
+    if (!text) return;
+    term.paste(text);
+    term.focus();
+  }, []);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -570,27 +587,24 @@ export default function TerminalPane({
       const s2 = settingsRef.current;
 
       // Ctrl+C with a selection copies instead of sending SIGINT (Windows Terminal
-      // behaviour); without a selection it still interrupts. Ctrl+V pastes through
-      // the review gate. Both are skipped while a full-screen app owns the clipboard
-      // (herdr, tmux mouse mode, vim): there Ctrl+C/Ctrl+V are the program's own
-      // keys, and stealing them is why herdr's copy/paste stopped working.
-      if (
-        !appOwnsClipboard(term) &&
-        event.ctrlKey &&
-        !event.shiftKey &&
-        !event.altKey &&
-        !event.metaKey
-      ) {
+      // behaviour); without a selection it still interrupts.
+      //
+      // Ctrl+V / Ctrl+Shift+V always paste. At a shell prompt the text goes through the
+      // review gate; inside a full-screen program it is delivered directly, because the
+      // program cannot read the clipboard itself and a dialog would steal the paste.
+      if (event.ctrlKey && !event.altKey && !event.metaKey) {
         const key = event.key.toLowerCase();
-        if (key === 'c' && term.hasSelection()) {
+        const ownsClipboard = appOwnsClipboard(term);
+        if (key === 'v' && (ownsClipboard || !event.shiftKey)) {
+          event.preventDefault();
+          if (ownsClipboard) void pasteIntoApp();
+          else void requestPaste();
+          return false;
+        }
+        if (key === 'c' && !event.shiftKey && !ownsClipboard && term.hasSelection()) {
           void writeClipboardText(term.getSelection());
           term.clearSelection();
           event.preventDefault();
-          return false;
-        }
-        if (key === 'v') {
-          event.preventDefault();
-          void requestPaste();
           return false;
         }
       }
@@ -824,7 +838,7 @@ export default function TerminalPane({
     // respawn the running PTY, so the callbacks (onReady, onExit, onCwdChange,
     // onFocusPane, registerApi) it closes over are deliberately not dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, cwd, requestPaste]);
+  }, [sessionId, cwd, requestPaste, pasteIntoApp]);
 
   // Live option updates: theme, font and cursor change without a reconnect.
   //

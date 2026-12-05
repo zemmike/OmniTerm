@@ -57,6 +57,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Measured with CDP against the running window rather than assumed; the probe and
   the reproduction are described in the plan document.
 
+## [1.18.12] - 2026-11-17
+
+### Fixed
+- **Ctrl+V in a full-screen tool actually pastes now.** 1.18.11 stopped OmniTerm from
+  intercepting the clipboard inside herdr, tmux and vim, but that also removed the only
+  path a TUI has to the system clipboard: the key flickered in the app and nothing
+  arrived. Ctrl+V and Ctrl+Shift+V now deliver the clipboard text straight to the
+  program (`term.paste`, so bracketed paste still applies) and skip the review dialog
+  there, while a shell prompt keeps the review gate. Copy stays with the program: no
+  copy-on-select, no Ctrl+C interception, no middle-click paste.
+
 ## [1.18.11] - 2026-11-17
 
 ### Fixed
